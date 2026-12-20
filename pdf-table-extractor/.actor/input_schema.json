@@ -1,0 +1,70 @@
+{
+  "title": "PDF Table Extractor",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "pdfUrls": {
+      "title": "PDF URLs",
+      "type": "array",
+      "description": "Direct links to the PDF files (public or signed URLs).",
+      "editor": "requestListSources",
+      "prefill": [
+        {
+          "url": "https://raw.githubusercontent.com/abhibm360-sys/apify-actors/main/pdf-table-extractor/sample-invoice-and-statement.pdf"
+        }
+      ]
+    },
+    "pages": {
+      "title": "Pages",
+      "type": "string",
+      "description": "Which pages to read, e.g. 1-3,5. Leave empty for every page.",
+      "editor": "textfield"
+    },
+    "strategy": {
+      "title": "Table detection",
+      "type": "string",
+      "description": "auto: ruled tables first, then borderless tables. lines: only tables drawn with lines. text: tables without borders (columns from aligned text).",
+      "editor": "select",
+      "enum": [
+        "auto",
+        "lines",
+        "text"
+      ],
+      "enumTitles": [
+        "Auto",
+        "Ruled tables only",
+        "Borderless tables"
+      ],
+      "default": "auto"
+    },
+    "minRows": {
+      "title": "Minimum rows",
+      "type": "integer",
+      "description": "Ignore tables with fewer rows than this (helps skip headers and stray text).",
+      "minimum": 1,
+      "default": 2
+    },
+    "excelFile": {
+      "title": "Excel workbook",
+      "type": "boolean",
+      "description": "Save one .xlsx per PDF with one sheet per table, numbers converted so they can be added up.",
+      "default": true
+    },
+    "csvFiles": {
+      "title": "CSV files",
+      "type": "boolean",
+      "description": "Also save each table as a separate CSV file.",
+      "default": false
+    },
+    "password": {
+      "title": "PDF password",
+      "type": "string",
+      "description": "Only for password-protected PDFs. Stored as a secret.",
+      "editor": "textfield",
+      "isSecret": true
+    }
+  },
+  "required": [
+    "pdfUrls"
+  ]
+}

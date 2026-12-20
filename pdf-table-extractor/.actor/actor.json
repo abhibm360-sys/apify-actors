@@ -1,0 +1,22 @@
+{
+  "actorSpecification": 1,
+  "name": "pdf-table-extractor",
+  "title": "PDF Table Extractor to Excel, CSV and JSON",
+  "description": "Extracts every table from PDF files (invoices, bank statements, reports, price lists) into an Excel workbook, CSV files and JSON rows. Handles ruled and borderless tables, page ranges and number cleanup.",
+  "version": "1.0",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "views": {
+        "overview": {
+          "title": "Tables",
+          "transformation": {"fields": ["sourceUrl", "page", "table", "rows", "columns", "detectedBy", "header", "excelUrl", "csvUrl", "error"]},
+          "display": {"component": "table"}
+        }
+      }
+    }
+  }
+}
