@@ -453,7 +453,18 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
     return name, out, estimate
 
 
-WD_PLACE = {"remote": "Remote", "hybrid": "Hybrid", "on-site": "On-site", "onsite": "On-site", "on site": "On-site", "in office": "On-site"}
+def wd_place(remote_type: str) -> str | None:
+    """Workday's free-text remoteType ('Remote', 'Hybrid', 'Office - Based', 'Office - Flexible', 'On-site'...)."""
+    t = remote_type.lower()
+    if not t:
+        return None
+    if "hybrid" in t or "flex" in t:
+        return "Hybrid"
+    if "remote" in t or "virtual" in t or "home" in t:
+        return "Remote"
+    if "office" in t or "site" in t or "onsite" in t:
+        return "On-site"
+    return remote_type
 
 
 async def workday_details(http, j, want_desc):
@@ -471,7 +482,7 @@ async def workday_details(http, j, want_desc):
     locs = [l for l in locs if l]
     country = ((info.get("jobRequisitionLocation") or {}).get("country") or {}).get("alpha2Code") or (info.get("country") or {}).get("descriptor")
     rt = str(info.get("remoteType") or "").strip()
-    place = WD_PLACE.get(rt.lower()) or (rt or None)
+    place = wd_place(rt)
     j.update(location=info.get("location") or j.get("location"), locations=locs or j.get("locations"), country=country,
              workplaceType=place, remote=True if place == "Remote" else (False if place in ("Hybrid", "On-site") else guess_remote(*locs, j.get("title"))),
              employmentType=info.get("timeType"), postedAt=iso(info.get("startDate")) or j.get("postedAt"),
