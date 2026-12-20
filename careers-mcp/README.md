@@ -1,5 +1,7 @@
 # careers-mcp
 
+> **This server now lives in its own repository: [abhibm360-sys/careers-mcp](https://github.com/abhibm360-sys/careers-mcp).** Install and report issues there; this copy is kept so older links keep working.
+
 An MCP server that gives Claude, ChatGPT, Cursor or any MCP client **live job openings straight from company career pages**.
 
 It reads the public job-board APIs that applicant tracking systems publish so companies can show their jobs on their own websites:

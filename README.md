@@ -10,6 +10,6 @@ Small, focused tools: Actors published on the [Apify Store](https://apify.com/st
 
 | MCP server | What it does |
 |---|---|
-| [careers-mcp](careers-mcp/) | Live job openings from company career pages as tools for Claude, ChatGPT, Cursor and other MCP clients; no API keys |
+| [careers-mcp](https://github.com/abhibm360-sys/careers-mcp) | Live job openings from company career pages as tools for Claude, ChatGPT, Cursor and other MCP clients; no API keys |
 
 Built and tested with AI-assisted tools; every release is tested before publishing.
