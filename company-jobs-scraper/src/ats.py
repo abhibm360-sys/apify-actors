@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import html
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -99,7 +100,7 @@ def backoff(r: httpx.Response | None, attempt: int) -> float:
         ra = float(r.headers.get("retry-after")) if r is not None and r.headers.get("retry-after") else None
     except ValueError:
         ra = None
-    return min(30.0, ra if ra is not None else 2.0 * (attempt + 1) ** 2)
+    return min(60.0, ra if ra is not None else 5.0 * (attempt + 1) ** 2)
 
 
 async def get_json(http: httpx.AsyncClient, url: str, **kw: Any) -> tuple[int, Any]:
@@ -319,6 +320,25 @@ async def recruitee(http, slug, want_desc):
 
 
 # ------------------------------------------------------------------ Workday
+# Workday rate-limits automated clients across all of its career sites, so Workday requests go out one at a
+# time with a pause between them, and a 429 answer pauses every Workday request (backoff inside the helpers).
+WD_GAP = 1.0
+_WD = {"lock": None, "last": 0.0}
+
+
+async def wd_call(fn, *args, **kw):
+    if _WD["lock"] is None:
+        _WD["lock"] = asyncio.Lock()
+    async with _WD["lock"]:
+        wait = _WD["last"] + WD_GAP - time.monotonic()
+        if wait > 0:
+            await asyncio.sleep(wait)
+        try:
+            return await fn(*args, **kw)
+        finally:
+            _WD["last"] = time.monotonic()
+
+
 WD_CAP = 2000   # Workday's search never pages past 2,000 results (offset 2000 wraps back to the first page)
 WD_PAGE = 20    # and refuses pages bigger than 20
 
@@ -358,7 +378,7 @@ def wd_facets(facets: Any) -> list[tuple[str, list[tuple[str, int, str]]]]:
 async def wd_name(http, board: str, tenant: str) -> str:
     """Company name from the career site's og:title ('Careers at NVIDIA' -> 'NVIDIA')."""
     try:
-        r = await http.get(board, headers={"Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US"}, timeout=20)
+        r = await wd_call(http.get, board, headers={"Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US"}, timeout=20)
         if r.status_code != 200:
             log.warning(f"Workday career page {board} answered {r.status_code} (server {r.headers.get('server')})")
         m = re.search(r'property="og:title"\s+content="([^"]+)"', r.text) or re.search(r'content="([^"]+)"\s+property="og:title"', r.text)
@@ -379,11 +399,9 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
     2,000-result limit. Job details are fetched later, only for the jobs that will be saved."""
     tenant, site, api, board = wd_parts(slug)
     body = lambda facets, off: {"appliedFacets": facets, "limit": WD_PAGE, "offset": off, "searchText": ""}
-    # Open the career site first, as a browser does: it gives the company name and Workday's session cookies.
-    name = await wd_name(http, board, tenant)
     hdrs = {"Accept": "application/json", "Accept-Language": "en-US", "Origin": board.split("/", 3)[0] + "//" + board.split("/", 3)[2],
             "Referer": board}
-    st, first = await post_json(http, api + "/jobs", body({}, 0), hdrs)
+    st, first = await wd_call(post_json, http, api + "/jobs", body({}, 0), hdrs)
     if st != 200 or not isinstance(first, dict) or "jobPostings" not in first:
         err, server = str(LAST_ERROR.get("error") or ""), str(LAST_ERROR.get("server") or "")
         if st in (403, 429) and ("cloudflare" in server.lower() or "<html" in err.lower()):
@@ -393,6 +411,7 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
             log.warning(f"Workday {api}/jobs answered {st}: {err[:150]!r}")
         return None
     total = int(first.get("total") or 0)
+    name = await wd_name(http, board, tenant)
     postings, seen = [], set()
 
     def add(items, dept=None):
@@ -408,7 +427,7 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
         while off < min(count, WD_CAP):
             if not full and limit and len(postings) >= limit:
                 return
-            st, d = await post_json(http, api + "/jobs", body(facets, off), hdrs)
+            st, d = await wd_call(post_json, http, api + "/jobs", body(facets, off), hdrs)
             items = (d or {}).get("jobPostings") if st == 200 else None
             if not items:
                 return
@@ -486,7 +505,7 @@ async def workday_details(http, j, want_desc):
     path = j.pop("_path", None)
     age = j.pop("_age", None)
     j.pop("_multi", None)
-    st, d = await get_json(http, path, headers={"Accept": "application/json", "Accept-Language": "en-US"}) if path else (0, None)
+    st, d = await wd_call(get_json, http, path, headers={"Accept": "application/json", "Accept-Language": "en-US"}) if path else (0, None)
     info = (d or {}).get("jobPostingInfo") if st == 200 and isinstance(d, dict) else None
     if not info:
         if age is not None and age < 30:  # the list's "Posted 3 Days Ago" is exact to the day
