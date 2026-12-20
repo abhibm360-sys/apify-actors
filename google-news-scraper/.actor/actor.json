@@ -1,0 +1,69 @@
+{
+  "actorSpecification": 1,
+  "name": "google-news-scraper",
+  "title": "Google News Scraper with Real Article Links",
+  "description": "Scrape Google News by search term, topic or edition (50+ countries and languages). Get title, source, date and the real publisher URL, plus optional full article text, author and image.",
+  "version": "1.0",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "views": {
+        "overview": {
+          "title": "Articles",
+          "transformation": {
+            "fields": [
+              "publishedAt",
+              "title",
+              "source",
+              "url",
+              "query",
+              "topic",
+              "country",
+              "language"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "url": {
+                "format": "link"
+              },
+              "publishedAt": {
+                "format": "date"
+              }
+            }
+          }
+        },
+        "full": {
+          "title": "Articles with text",
+          "transformation": {
+            "fields": [
+              "publishedAt",
+              "title",
+              "source",
+              "url",
+              "author",
+              "image",
+              "articleDescription",
+              "articleText",
+              "articleTextError",
+              "query",
+              "topic",
+              "country",
+              "language",
+              "googleNewsUrl",
+              "relatedArticles"
+            ]
+          },
+          "display": {
+            "component": "table"
+          }
+        }
+      }
+    }
+  }
+}

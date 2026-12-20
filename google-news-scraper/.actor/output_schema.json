@@ -1,0 +1,12 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Google News articles",
+  "properties": {
+    "articles": {
+      "type": "string",
+      "title": "Articles",
+      "description": "One row per news article.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    }
+  }
+}
