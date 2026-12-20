@@ -213,20 +213,22 @@ async def workable(http, slug, want_desc):
     return name, out
 
 
-async def smartrecruiters(http, slug, want_desc, limit=None, keep=None):
-    out, name, offset = [], slug, 0
+async def smartrecruiters(http, slug, want_desc, limit=None, full=True):
+    """Pages through all postings when filters are used; otherwise stops once enough jobs are collected."""
+    out, name, offset, total = [], slug, 0, 0
     while True:
         st, data = await get_json(http, f"https://api.smartrecruiters.com/v1/companies/{slug}/postings",
                                   params={"limit": 100, "offset": offset})
         if st != 200 or not isinstance(data, dict):
             return None if offset == 0 else (name, out)
         items = data.get("content") or []
-        if offset == 0 and not data.get("totalFound"):
+        total = data.get("totalFound") or total
+        if offset == 0 and not total:
             return None
         for j in items:
             name = (j.get("company") or {}).get("name") or name
             loc = j.get("location") or {}
-            wp = "Remote" if loc.get("remote") else ("Hybrid" if loc.get("hybrid") else None)
+            wp = "Remote" if loc.get("remote") else ("Hybrid" if loc.get("hybrid") else ("On-site" if "remote" in loc else None))
             out.append(job(company=name, ats="smartrecruiters", boardUrl=f"https://jobs.smartrecruiters.com/{slug}",
                            jobId=str(j.get("id")), title=j.get("name"), department=(j.get("department") or {}).get("label"),
                            location=loc.get("fullLocation") or ", ".join(x for x in (loc.get("city"), loc.get("region"), loc.get("country")) if x),
@@ -235,9 +237,10 @@ async def smartrecruiters(http, slug, want_desc, limit=None, keep=None):
                            url=f"https://jobs.smartrecruiters.com/{slug}/{j.get('id')}", applyUrl=None, _ref=j.get("ref")))
             out[-1]["locations"] = [out[-1]["location"]] if out[-1]["location"] else []
         offset += len(items)
-        if not items or offset >= (data.get("totalFound") or 0) or (limit and offset >= limit * 4 and len(out) >= limit * 4):
+        if not items or offset >= total or (not full and limit and len(out) >= limit) or offset >= 10000:
             break
-    return name, out
+    out.sort(key=lambda j: j.get("postedAt") or "", reverse=True)
+    return name, out, total
 
 
 async def smartrecruiters_details(http, j):

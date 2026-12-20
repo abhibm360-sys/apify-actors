@@ -89,13 +89,15 @@ async def main() -> None:
                     if stop:
                         break
                     fetch = FETCHERS[ats]
-                    res = await (smartrecruiters(http, slug, want_desc, per_company) if ats == "smartrecruiters" else fetch(http, slug, want_desc))
+                    filtered = any(f[k] for k in ("keywords", "exclude", "departments", "locations", "remoteOnly", "since"))
+                    res = await (smartrecruiters(http, slug, want_desc, per_company, filtered or only_new) if ats == "smartrecruiters"
+                                 else fetch(http, slug, want_desc))
                     if not res:
                         Actor.log.warning(f"[{n}/{len(entries)}] {entry}: {ats} board '{slug}' did not answer")
                         summary.append({"input": entry, "ats": ats, "board": slug, "found": False})
                         continue
-                    name, jobs = res
-                    open_jobs = len(jobs)
+                    name, jobs, *extra = res
+                    open_jobs = extra[0] if extra else len(jobs)
                     jobs = [j for j in jobs if matches(j, f)] if ats != "smartrecruiters" or not f["searchDescription"] else jobs
                     jobs.sort(key=lambda j: j.get("postedAt") or "", reverse=True)
                     seen_key = re.sub(r"[^A-Za-z0-9!_.'()-]", "-", f"seen-{ats}-{slug}")[:250]
