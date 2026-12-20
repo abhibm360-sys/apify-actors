@@ -6,7 +6,7 @@
     "companies": {
       "title": "Companies",
       "type": "array",
-      "description": "One per line. Use a company website (stripe.com), a careers page URL (jobs.lever.co/palantir, jobs.ashbyhq.com/openai, boards.greenhouse.io/airbnb, apply.workable.com/huggingface, careers.smartrecruiters.com/BoschGroup, channable.recruitee.com), 'ats:board' (greenhouse:stripe) or just a name (openai).",
+      "description": "One per line. Use a company website (stripe.com), a careers page URL (nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite, jobs.lever.co/palantir, jobs.ashbyhq.com/openai, boards.greenhouse.io/airbnb, apply.workable.com/huggingface, careers.smartrecruiters.com/BoschGroup, channable.recruitee.com), 'ats:board' (greenhouse:stripe) or just a name (openai). For Workday, paste the careers URL.",
       "editor": "stringList",
       "prefill": [
         "https://jobs.ashbyhq.com/openai",

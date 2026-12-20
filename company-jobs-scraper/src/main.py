@@ -1,5 +1,5 @@
-"""Company Career Pages Jobs Scraper: open jobs from Greenhouse, Lever, Ashby, Workable, SmartRecruiters and
-Recruitee boards, in one clean format. Input company websites, career-page URLs or names."""
+"""Company Career Pages Jobs Scraper: open jobs from Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters
+and Recruitee boards, in one clean format. Input company websites, career-page URLs or names."""
 from __future__ import annotations
 
 import asyncio
@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from apify import Actor
 
-from .ats import ATS, FETCHERS, UA, smartrecruiters, smartrecruiters_details
+from .ats import ATS, FETCHERS, UA, smartrecruiters, smartrecruiters_details, workday, workday_details
 from .detect import discover, parse
 
 EVENT = "job"
@@ -49,6 +49,38 @@ def matches(j: dict, f: dict) -> bool:
     return True
 
 
+def wd_filters(j: dict, f: dict) -> dict:
+    """Workday boards without job families have no department, so the department filter can't apply to them."""
+    return dict(f, departments=[]) if not j.get("department") else f
+
+
+def wd_pre(j: dict, f: dict) -> bool:
+    """Cheap first pass on a Workday job before its detail page is fetched: title keywords, department and age.
+    Location, remote and description checks wait for the detail page (the list shows only '3 Locations')."""
+    if f["days"] and j.get("_age") is not None and j["_age"] > f["days"]:
+        return False
+    g = dict(wd_filters(j, f), searchDescription=False, since=None, locations=[], remoteOnly=False)
+    if f["searchDescription"]:
+        g["keywords"] = []  # the keyword may be in the description, which comes with the detail page
+    return matches(j, g)
+
+
+async def wd_finish(http, jobs: list, f: dict, cap: int, want_desc: bool) -> list:
+    """Fetch detail pages in small batches and stop once enough jobs pass every filter."""
+    sem = asyncio.Semaphore(6)
+
+    async def one(j):
+        async with sem:
+            return await workday_details(http, j, want_desc)
+    out = []
+    for i in range(0, len(jobs), 30):
+        chunk = list(await asyncio.gather(*(one(j) for j in jobs[i:i + 30])))
+        out += [j for j in chunk if matches(j, wd_filters(j, f))]
+        if cap and len(out) >= cap:
+            break
+    return out[:cap] if cap else out
+
+
 async def main() -> None:
     async with Actor:
         inp = await Actor.get_input() or {}
@@ -66,6 +98,7 @@ async def main() -> None:
             "includeRemote": bool(inp.get("includeRemoteInLocationFilter", True)),
             "searchDescription": bool(inp.get("searchInDescription")),
             "since": datetime.now(timezone.utc) - timedelta(days=int(days)) if days else None,
+            "days": int(days) if days else None,
         }
         fmt = inp.get("descriptionFormat") or "text"
         want_desc = fmt != "none" or f["searchDescription"]
@@ -82,7 +115,8 @@ async def main() -> None:
                 item = parse(entry)
                 boards = item["boards"] or await discover(http, item, Actor.log)
                 if not boards:
-                    Actor.log.warning(f"[{n}/{len(entries)}] {entry}: no Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee board found")
+                    Actor.log.warning(f"[{n}/{len(entries)}] {entry}: no Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters "
+                                      f"or Recruitee board found. For Workday, paste the careers URL (…myworkdayjobs.com/…).")
                     summary.append({"input": entry, "found": False})
                     continue
                 for ats, slug in boards:
@@ -90,22 +124,30 @@ async def main() -> None:
                         break
                     fetch = FETCHERS[ats]
                     filtered = any(f[k] for k in ("keywords", "exclude", "departments", "locations", "remoteOnly", "since"))
-                    res = await (smartrecruiters(http, slug, want_desc, per_company, filtered or only_new) if ats == "smartrecruiters"
-                                 else fetch(http, slug, want_desc))
+                    if ats == "smartrecruiters":
+                        res = await smartrecruiters(http, slug, want_desc, per_company, filtered or only_new)
+                    elif ats == "workday":
+                        res = await workday(http, slug, want_desc, per_company, filtered or only_new, f["departments"])
+                    else:
+                        res = await fetch(http, slug, want_desc)
                     if not res:
                         Actor.log.warning(f"[{n}/{len(entries)}] {entry}: {ats} board '{slug}' did not answer")
                         summary.append({"input": entry, "ats": ats, "board": slug, "found": False})
                         continue
                     name, jobs, *extra = res
                     open_jobs = extra[0] if extra else len(jobs)
-                    jobs = [j for j in jobs if matches(j, f)] if ats != "smartrecruiters" or not f["searchDescription"] else jobs
-                    jobs.sort(key=lambda j: j.get("postedAt") or "", reverse=True)
                     seen_key = re.sub(r"[^A-Za-z0-9!_.'()-]", "-", f"seen-{ats}-{slug}")[:250]
-                    if only_new:
-                        seen = set(await state.get_value(seen_key) or [])
+                    seen = set(await state.get_value(seen_key) or []) if only_new else set()
+                    if ats == "workday":
+                        jobs = [j for j in jobs if wd_pre(j, f) and j["jobId"] not in seen]
+                        jobs = await wd_finish(http, jobs, f, per_company, want_desc)
+                        jobs.sort(key=lambda j: j.get("postedAt") or "", reverse=True)
+                    else:
+                        jobs = [j for j in jobs if matches(j, f)] if ats != "smartrecruiters" or not f["searchDescription"] else jobs
+                        jobs.sort(key=lambda j: j.get("postedAt") or "", reverse=True)
                         jobs = [j for j in jobs if j["jobId"] not in seen]
-                    if per_company:
-                        jobs = jobs[:per_company]
+                        if per_company:
+                            jobs = jobs[:per_company]
                     if ats == "smartrecruiters" and want_desc:
                         sem = asyncio.Semaphore(6)
 
@@ -117,7 +159,8 @@ async def main() -> None:
                             jobs = [j for j in jobs if matches(j, f)]
                     now = datetime.now(timezone.utc).isoformat()
                     for j in jobs:
-                        j.pop("_ref", None)
+                        for k in ("_ref", "_path", "_age", "_multi"):
+                            j.pop(k, None)
                         j["companyInput"] = entry
                         j["scrapedAt"] = now
                         if fmt in ("none", "text"):

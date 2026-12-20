@@ -22,6 +22,13 @@ PATTERNS = [
     ("smartrecruiters", r"api\.smartrecruiters\.com/v1/companies/([A-Za-z0-9_-]+)"),
     ("recruitee", r"//([A-Za-z0-9_-]+)\.recruitee\.com"),
 ]
+WORKDAY = [
+    # tenant.wd5.myworkdayjobs.com[/wday/cxs/tenant][/en-US]/Site
+    (r"\b([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com/(?:wday/cxs/[a-z0-9_-]+/)?(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?([A-Za-z0-9_-]+)", "jobs"),
+    # wd3.myworkdaysite.com[/en-US]/recruiting/tenant/Site  (and the /wday/cxs/tenant/Site API form)
+    (r"\b(wd\d+)\.myworkdaysite\.com/(?:[a-z]{2}(?:-[A-Za-z]{2})?/)?(?:recruiting|wday/cxs)/([a-z0-9_-]+)/([A-Za-z0-9_-]+)", "site"),
+]
+WD_SKIP = {"wday", "job", "login", "jobs", "apply", "recruiting", "cxs", "en-us"}
 SKIP = {"www", "api", "app", "apply", "careers", "jobs", "embed", "static", "assets", "cdn", "j"}
 CAREER_PATHS = ["", "/careers", "/jobs", "/careers/", "/company/careers", "/about/careers", "/join-us", "/work-with-us",
                 "/join", "/en/careers", "/about-us/careers", "/company/jobs"]
@@ -29,6 +36,19 @@ CAREER_PATHS = ["", "/careers", "/jobs", "/careers/", "/company/careers", "/abou
 
 def find_boards(text: str) -> list[tuple[str, str]]:
     found = []
+    for pat, kind in WORKDAY:
+        for m in re.finditer(pat, text, re.I):
+            if kind == "jobs":
+                tenant, wd, site = m.group(1).lower(), m.group(2).lower(), m.group(3)
+                host = f"{tenant}.{wd}.myworkdayjobs.com"
+            else:
+                wd, tenant, site = m.group(1).lower(), m.group(2).lower(), m.group(3)
+                host = f"{wd}.myworkdaysite.com"
+            if site.lower() in WD_SKIP or tenant in SKIP or re.fullmatch(r"[a-z]{2}(-[a-z]{2})?", site, re.I):
+                continue
+            slug = f"{host}/{tenant}/{site}"
+            if ("workday", slug) not in found:
+                found.append(("workday", slug))
     for ats, pat in PATTERNS:
         for m in re.finditer(pat, text, re.I):
             slug = m.group(1).strip("/.")
@@ -100,7 +120,8 @@ async def probe(http: httpx.AsyncClient, slug: str) -> list[str]:
 
 
 async def discover(http: httpx.AsyncClient, item: dict, log) -> list[tuple[str, str]]:
-    """For a website: look for ATS links on the home and careers pages, then fall back to probing by name."""
+    """For a website: look for ATS links (Workday included) on the home and careers pages, then fall back to
+    probing by name. Workday boards can't be guessed from a name, so they are only found through links."""
     if item["kind"] == "website":
         root = f"https://{item['host']}"
         seen = set()

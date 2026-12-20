@@ -1,6 +1,6 @@
 """Fetch open jobs from public ATS job-board APIs and normalise them to one schema.
 
-Supported: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee. All of them publish these
+Supported: Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee and Workday. All of them publish these
 endpoints so companies can show their jobs on their own websites; no login, no scraping of HTML pages.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Any
 import httpx
 from bs4 import BeautifulSoup
 
-ATS = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee")
+ATS = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "workday")
 UA = "Mozilla/5.0 (compatible; company-jobs-scraper/1.0; +https://apify.com/abhi_b_m/company-jobs-scraper)"
 
 
@@ -92,6 +92,25 @@ async def get_json(http: httpx.AsyncClient, url: str, **kw: Any) -> tuple[int, A
     for attempt in range(3):
         try:
             r = await http.get(url, **kw)
+        except httpx.HTTPError:
+            if attempt == 2:
+                return 0, None
+            await asyncio.sleep(1.5 * (attempt + 1))
+            continue
+        if r.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+            await asyncio.sleep(2 * (attempt + 1))
+            continue
+        try:
+            return r.status_code, r.json() if r.status_code == 200 else None
+        except ValueError:
+            return r.status_code, None
+    return 0, None
+
+
+async def post_json(http: httpx.AsyncClient, url: str, payload: dict) -> tuple[int, Any]:
+    for attempt in range(3):
+        try:
+            r = await http.post(url, json=payload)
         except httpx.HTTPError:
             if attempt == 2:
                 return 0, None
@@ -281,5 +300,172 @@ async def recruitee(http, slug, want_desc):
     return name, out
 
 
+# ------------------------------------------------------------------ Workday
+WD_CAP = 2000   # Workday's search never pages past 2,000 results (offset 2000 wraps back to the first page)
+WD_PAGE = 20    # and refuses pages bigger than 20
+
+
+def wd_parts(slug: str) -> tuple[str, str, str, str]:
+    """slug is 'host/tenant/site'. Returns (tenant, site, api base, public board URL)."""
+    host, tenant, site = slug.split("/", 2)
+    board = f"https://{host}/recruiting/{tenant}/{site}" if host.endswith("myworkdaysite.com") else f"https://{host}/{site}"
+    return tenant, site, f"https://{host}/wday/cxs/{tenant}/{site}", board
+
+
+def wd_age(posted: Any) -> int | None:
+    """'Posted Today' -> 0, 'Posted Yesterday' -> 1, 'Posted 3 Days Ago' -> 3, 'Posted 30+ Days Ago' -> 31."""
+    s = str(posted or "").lower()
+    if "today" in s:
+        return 0
+    if "yesterday" in s:
+        return 1
+    m = re.search(r"(\d+)(\+?)\s*day", s)
+    return int(m.group(1)) + (1 if m.group(2) else 0) if m else None
+
+
+def wd_facets(facets: Any) -> list[tuple[str, list[tuple[str, int, str]]]]:
+    """Flatten Workday's facet list (some are nested groups) into (parameter, [(value id, count, label)])."""
+    out = []
+    for f in facets or []:
+        vals = f.get("values") or []
+        if vals and all(isinstance(v, dict) and "facetParameter" in v for v in vals):
+            out += wd_facets(vals)
+        else:
+            flat = [(v["id"], int(v.get("count") or 0), str(v.get("descriptor") or "")) for v in vals if isinstance(v, dict) and v.get("id")]
+            if f.get("facetParameter") and flat:
+                out.append((f["facetParameter"], flat))
+    return out
+
+
+async def wd_name(http, board: str, tenant: str) -> str:
+    """Company name from the career site's og:title ('Careers at NVIDIA' -> 'NVIDIA')."""
+    try:
+        r = await http.get(board, headers={"Accept": "text/html"}, timeout=15)
+        m = re.search(r'property="og:title"\s+content="([^"]+)"', r.text) or re.search(r'content="([^"]+)"\s+property="og:title"', r.text)
+    except httpx.HTTPError:
+        m = None
+    if m:
+        t = html.unescape(m.group(1)).strip()
+        t = re.sub(r"^(careers|jobs|join us|work)\s+(at|with|@)\s+", "", t, flags=re.I)
+        t = re.sub(r"\s*[-|–:]?\s*(careers|jobs|career site|job search)\s*$", "", t, flags=re.I).strip(" -|–")
+        if 0 < len(t) <= 60 and t.lower() not in ("careers", "jobs", "search for jobs"):
+            return t if not t.isupper() or len(t) <= 6 else t.title()
+    return tenant.upper() if len(tenant) <= 4 else tenant.capitalize()
+
+
+async def workday(http, slug, want_desc, limit=None, full=True, departments=None):
+    """Collect postings from a Workday career site. Jobs are fetched per job family when the site offers that
+    filter (this fills in the department), and big boards are split so every slice stays under Workday's
+    2,000-result limit. Job details are fetched later, only for the jobs that will be saved."""
+    tenant, site, api, board = wd_parts(slug)
+    body = lambda facets, off: {"appliedFacets": facets, "limit": WD_PAGE, "offset": off, "searchText": ""}
+    st, first = await post_json(http, api + "/jobs", body({}, 0))
+    if st != 200 or not isinstance(first, dict) or "jobPostings" not in first:
+        return None
+    total = int(first.get("total") or 0)
+    name = await wd_name(http, board, tenant)
+    postings, seen = [], set()
+
+    def add(items, dept=None):
+        for p in items or []:
+            k = p.get("externalPath")
+            if k and k not in seen:
+                seen.add(k)
+                p["_dept"] = dept
+                postings.append(p)
+
+    async def run(facets, count, dept=None, start=0):
+        off = start
+        while off < min(count, WD_CAP):
+            if not full and limit and len(postings) >= limit:
+                return
+            st, d = await post_json(http, api + "/jobs", body(facets, off))
+            items = (d or {}).get("jobPostings") if st == 200 else None
+            if not items:
+                return
+            add(items, dept)
+            off += len(items)
+
+    async def gather(tasks):
+        sem = asyncio.Semaphore(4)
+
+        async def one(t):
+            async with sem:
+                await run(*t)
+        await asyncio.gather(*(one(t) for t in tasks))
+
+    groups = wd_facets(first.get("facets"))
+    fam = next((g for g in groups if g[0] in ("jobFamilyGroup", "jobFamily")), None)
+    estimate = total
+    if not full and limit:
+        # No filters and a job cap: the newest jobs, page by page.
+        add(first["jobPostings"])
+        await run({}, total, None, len(first["jobPostings"]))
+    elif fam and all(c < WD_CAP for _, c, _ in fam[1]):
+        values = fam[1]
+        if departments:
+            values = [v for v in values if any(d in v[2].lower() for d in departments)]
+        estimate = max(total, sum(c for _, c, _ in fam[1]))
+        await gather([({fam[0]: [vid]}, cnt, label or None) for vid, cnt, label in values])
+    elif total < WD_CAP or not groups:
+        add(first["jobPostings"])
+        await run({}, total, None, len(first["jobPostings"]))
+    else:
+        # Split by the facet that covers the most jobs, preferring one whose values are all under the limit.
+        groups.sort(key=lambda g: (all(c < WD_CAP for _, c, _ in g[1]), sum(c for _, c, _ in g[1])), reverse=True)
+        param, values = groups[0]
+        estimate = max(total, sum(c for _, c, _ in values))
+        other = next((g for g in groups[1:] if g[0] != param), None)
+        tasks = []
+        for vid, cnt, label in values:
+            dept = label if param == (fam or ("",))[0] else None
+            if cnt >= WD_CAP and other:
+                tasks += [({param: [vid], other[0]: [v2]}, c2, dept) for v2, c2, _ in other[1]]
+            else:
+                tasks.append(({param: [vid]}, cnt, dept))
+        await gather(tasks)
+    out = []
+    for p in postings:
+        path = p["externalPath"]
+        loc = p.get("locationsText")
+        multi = bool(re.fullmatch(r"\d+\s+Locations?", loc or "", re.I))
+        tail = path.rstrip("/").rsplit("/", 1)[-1]
+        out.append(job(company=name, ats="workday", boardUrl=board, jobId=tail.rsplit("_", 1)[-1] if "_" in tail else (p.get("bulletFields") or [tail])[0],
+                       title=p.get("title"), department=p.get("_dept"), location=None if multi else loc,
+                       locations=[] if multi else ([loc] if loc else []), remote=None if multi else guess_remote(loc),
+                       url=board + path, applyUrl=board + path, _path=api + path, _age=wd_age(p.get("postedOn")), _multi=multi))
+    out.sort(key=lambda j: j["_age"] if j["_age"] is not None else 999)
+    return name, out, estimate
+
+
+WD_PLACE = {"remote": "Remote", "hybrid": "Hybrid", "on-site": "On-site", "onsite": "On-site", "on site": "On-site", "in office": "On-site"}
+
+
+async def workday_details(http, j, want_desc):
+    """Fill in locations, country, posting date, job type and description from the job's detail page."""
+    path = j.pop("_path", None)
+    j.pop("_age", None)
+    j.pop("_multi", None)
+    if not path:
+        return j
+    st, d = await get_json(http, path)
+    info = (d or {}).get("jobPostingInfo") if st == 200 and isinstance(d, dict) else None
+    if not info:
+        return j
+    locs = [info.get("location")] + list(info.get("additionalLocations") or [])
+    locs = [l for l in locs if l]
+    country = ((info.get("jobRequisitionLocation") or {}).get("country") or {}).get("alpha2Code") or (info.get("country") or {}).get("descriptor")
+    rt = str(info.get("remoteType") or "").strip()
+    place = WD_PLACE.get(rt.lower()) or (rt or None)
+    j.update(location=info.get("location") or j.get("location"), locations=locs or j.get("locations"), country=country,
+             workplaceType=place, remote=True if place == "Remote" else (False if place in ("Hybrid", "On-site") else guess_remote(*locs, j.get("title"))),
+             employmentType=info.get("timeType"), postedAt=iso(info.get("startDate")) or j.get("postedAt"),
+             url=info.get("externalUrl") or j.get("url"), applyUrl=(info.get("externalUrl") or j.get("url")))
+    if want_desc:
+        j["descriptionHtml"] = info.get("jobDescription")
+        j["descriptionText"] = to_text(info.get("jobDescription"))
+    return j
+
+
 FETCHERS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby, "workable": workable,
-            "smartrecruiters": smartrecruiters, "recruitee": recruitee}
+            "smartrecruiters": smartrecruiters, "recruitee": recruitee, "workday": workday}

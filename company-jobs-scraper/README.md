@@ -1,11 +1,13 @@
 # Company Career Pages Jobs Scraper
 
-Get **every open job from company career pages** in one clean format — straight from the official public job-board APIs of **Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee**.
+Get **every open job from company career pages** in one clean format — straight from the official public job-board APIs of **Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee**.
+
+Workday runs the career sites of most large companies (NVIDIA, Salesforce, Walmart and thousands more), so you can pull big-company jobs and startup jobs in the same run.
 
 Just give it a list of companies. Use whatever you have:
 
 - a **company website**: `stripe.com` (the Actor finds which careers platform it uses)
-- a **careers page URL**: `jobs.lever.co/palantir`, `jobs.ashbyhq.com/openai`, `boards.greenhouse.io/airbnb`, `apply.workable.com/huggingface`, `careers.smartrecruiters.com/BoschGroup`, `channable.recruitee.com`
+- a **careers page URL**: `nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/openai`, `boards.greenhouse.io/airbnb`, `apply.workable.com/huggingface`, `careers.smartrecruiters.com/BoschGroup`, `channable.recruitee.com`
 - a **board name with its platform**: `greenhouse:stripe`
 - or just a **name**: `openai`
 
@@ -26,6 +28,8 @@ Just give it a list of companies. Use whatever you have:
 | `ats`, `boardUrl`, `jobId`, `companyInput`, `scrapedAt` | where the job came from |
 
 Salary is filled in whenever the company publishes it (Ashby, Lever, Recruitee and Greenhouse pay-transparency ranges).
+
+On **Workday**, `department` comes from the site's job family, the posting date from the job page, and `jobId` is the requisition ID (e.g. JR2031794). Large Workday sites with more than 2,000 open jobs are split automatically, so you still get every job.
 
 ## Filters
 
@@ -54,7 +58,7 @@ Turn on **Only new jobs since the last run** and put the Actor on a [schedule](h
 
 ```json
 {
-  "companies": ["stripe.com", "https://jobs.ashbyhq.com/openai", "https://jobs.lever.co/palantir"],
+  "companies": ["stripe.com", "https://jobs.ashbyhq.com/openai", "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite"],
   "keywords": ["engineer", "data"],
   "locations": ["London", "New York"],
   "postedWithinDays": 30,
@@ -94,7 +98,8 @@ Pay per result: **$3 per 1,000 jobs** (less on higher Apify plans). Companies th
 ## Good to know
 
 - Data comes from the **public job-board APIs** these platforms provide so companies can show jobs on their own sites. No login, no personal data.
-- If a website isn't found, try its careers page URL instead. Workday, iCIMS and Taleo career sites aren't supported yet — tell me in the Issues tab if you need one.
-- Not affiliated with Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee.
+- If a website isn't found, try its careers page URL instead. For **Workday**, always paste the careers URL (the `…myworkdayjobs.com/…` address): Workday sites can't be guessed from a company name.
+- iCIMS and Taleo career sites aren't supported yet — tell me in the Issues tab if you need one.
+- Not affiliated with Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee.
 
 Questions, bugs or a platform you'd like added? Open an issue on the **Issues** tab — I reply quickly.

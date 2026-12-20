@@ -1,8 +1,8 @@
 {
   "actorSpecification": 1,
   "name": "company-jobs-scraper",
-  "title": "Company Career Pages Jobs Scraper (Greenhouse, Lever, Ashby & more)",
-  "description": "Get every open job from company career pages on Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee. Give a website, a careers URL or a name; it finds the board and returns clean job data with salary, remote and dates.",
+  "title": "Company Career Pages Jobs Scraper (Workday, Greenhouse, Lever & more)",
+  "description": "Get every open job from company career pages on Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee. Give a website, a careers URL or a name; it finds the board and returns clean job data with salary, remote and dates.",
   "version": "1.0",
   "buildTag": "latest",
   "input": "./input_schema.json",
