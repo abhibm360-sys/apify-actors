@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import html
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import logging
@@ -93,17 +93,26 @@ def job(**kw: Any) -> dict:
     return base
 
 
+def backoff(r: httpx.Response | None, attempt: int) -> float:
+    """Seconds to wait before retrying: the server's Retry-After if given (capped), else a growing pause."""
+    try:
+        ra = float(r.headers.get("retry-after")) if r is not None and r.headers.get("retry-after") else None
+    except ValueError:
+        ra = None
+    return min(30.0, ra if ra is not None else 2.0 * (attempt + 1) ** 2)
+
+
 async def get_json(http: httpx.AsyncClient, url: str, **kw: Any) -> tuple[int, Any]:
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             r = await http.get(url, **kw)
         except httpx.HTTPError:
-            if attempt == 2:
+            if attempt == 3:
                 return 0, None
             await asyncio.sleep(1.5 * (attempt + 1))
             continue
-        if r.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-            await asyncio.sleep(2 * (attempt + 1))
+        if r.status_code in (429, 500, 502, 503, 504) and attempt < 3:
+            await asyncio.sleep(backoff(r, attempt))
             continue
         try:
             return r.status_code, r.json() if r.status_code == 200 else None
@@ -113,17 +122,17 @@ async def get_json(http: httpx.AsyncClient, url: str, **kw: Any) -> tuple[int, A
 
 
 async def post_json(http: httpx.AsyncClient, url: str, payload: dict, headers: dict | None = None) -> tuple[int, Any]:
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             r = await http.post(url, json=payload, headers=headers)
         except httpx.HTTPError as e:
             LAST_ERROR.update(url=url, status=0, error=f"{type(e).__name__}: {e}"[:300])
-            if attempt == 2:
+            if attempt == 3:
                 return 0, None
             await asyncio.sleep(1.5 * (attempt + 1))
             continue
-        if r.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-            await asyncio.sleep(2 * (attempt + 1))
+        if r.status_code in (429, 500, 502, 503, 504) and attempt < 3:
+            await asyncio.sleep(backoff(r, attempt))
             continue
         if r.status_code != 200:
             LAST_ERROR.update(url=url, status=r.status_code, error=r.text[:300], server=r.headers.get("server"))
@@ -402,7 +411,7 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
             off += len(items)
 
     async def gather(tasks):
-        sem = asyncio.Semaphore(4)
+        sem = asyncio.Semaphore(3)  # some Workday sites sit behind Cloudflare rate limits
 
         async def one(t):
             async with sem:
@@ -470,13 +479,14 @@ def wd_place(remote_type: str) -> str | None:
 async def workday_details(http, j, want_desc):
     """Fill in locations, country, posting date, job type and description from the job's detail page."""
     path = j.pop("_path", None)
-    j.pop("_age", None)
+    age = j.pop("_age", None)
     j.pop("_multi", None)
-    if not path:
-        return j
-    st, d = await get_json(http, path, headers={"Accept": "application/json", "Accept-Language": "en-US"})
+    st, d = await get_json(http, path, headers={"Accept": "application/json", "Accept-Language": "en-US"}) if path else (0, None)
     info = (d or {}).get("jobPostingInfo") if st == 200 and isinstance(d, dict) else None
     if not info:
+        if age is not None and age < 30:  # the list's "Posted 3 Days Ago" is exact to the day
+            j["postedAt"] = (datetime.now(timezone.utc) - timedelta(days=age)).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        log.warning(f"Workday job page {path} answered {st}; saved with the list's details only")
         return j
     locs = [info.get("location")] + list(info.get("additionalLocations") or [])
     locs = [l for l in locs if l]

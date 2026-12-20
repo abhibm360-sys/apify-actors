@@ -67,7 +67,7 @@ def wd_pre(j: dict, f: dict) -> bool:
 
 async def wd_finish(http, jobs: list, f: dict, cap: int, want_desc: bool) -> list:
     """Fetch detail pages in small batches and stop once enough jobs pass every filter."""
-    sem = asyncio.Semaphore(6)
+    sem = asyncio.Semaphore(4)
 
     async def one(j):
         async with sem:
