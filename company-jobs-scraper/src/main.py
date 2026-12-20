@@ -103,7 +103,6 @@ async def main() -> None:
                     seen_key = re.sub(r"[^A-Za-z0-9!_.'()-]", "-", f"seen-{ats}-{slug}")[:250]
                     if only_new:
                         seen = set(await state.get_value(seen_key) or [])
-                        current = [j["jobId"] for j in jobs]
                         jobs = [j for j in jobs if j["jobId"] not in seen]
                     if per_company:
                         jobs = jobs[:per_company]
@@ -125,17 +124,18 @@ async def main() -> None:
                             j.pop("descriptionHtml", None)
                         if fmt in ("none", "html"):
                             j.pop("descriptionText", None)
-                    pushed = 0
+                    pushed, delivered = 0, []
                     for i in range(0, len(jobs), 50):
                         batch = jobs[i:i + 50]
                         res = await Actor.push_data(batch, charged_event_name=EVENT)
                         pushed += len(batch)
+                        delivered += [j["jobId"] for j in batch]
                         if getattr(res, "event_charge_limit_reached", False):
                             Actor.log.warning("Your maximum cost per run was reached, so the run stops here.")
                             stop = True
                             break
                     if only_new:
-                        await state.set_value(seen_key, sorted(set(current) | seen))
+                        await state.set_value(seen_key, sorted(seen | set(delivered)))
                     total += pushed
                     Actor.log.info(f"[{n}/{len(entries)}] {entry}: {name} on {ats} ({slug}): {open_jobs} open, {pushed} saved")
                     summary.append({"input": entry, "found": True, "company": name, "ats": ats, "board": slug,
