@@ -13,7 +13,7 @@ CASES = [
     ("stripe.com", "greenhouse"),
     ("jobs.lever.co/palantir", "lever"),
     ("jobs.ashbyhq.com/openai", "ashby"),
-    ("smartrecruiters:bosch", "smartrecruiters"),
+    ("smartrecruiters:BoschGroup", "smartrecruiters"),
     ("https://salesforce.wd12.myworkdayjobs.com/External_Career_Site", "workday"),
 ]
 
@@ -35,7 +35,8 @@ async def main():
         hs = json.loads(h.content[0].text)
         for row in hs["companies"]:
             print("SUMMARY", row.get("companyName"), row.get("openJobs"), row.get("matching"), row.get("topDepartments"))
-        ok += all(row.get("openJobs", 0) > 0 for row in hs["companies"])
+        ok += all(row.get("openJobs", 0) > 0 and list(row.get("topDepartments") or {}) != ["Unspecified"]
+                  for row in hs["companies"])
     print(f"{ok}/{len(CASES) + 1} live checks passed")
     # Boards change and Workday rate-limits; one miss is tolerated.
     sys.exit(0 if ok >= len(CASES) else 1)

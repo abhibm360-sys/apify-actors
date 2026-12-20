@@ -231,12 +231,13 @@ async def hiring_summary(companies: list[str], keywords: list[str] | None = None
                 open_jobs = extra[0] if extra else len(jobs)
                 jobs = [j for j in jobs if _wd_pre(j, f)]
             else:
-                res = await _load(http, ats, slug, f, 0, False)
+                # Greenhouse only lists departments in its full response
+                res = await _load(http, ats, slug, f, 0, ats == "greenhouse")
                 if not res:
                     return {"company": company, "found": True, "ats": ats, "board": slug, "error": "no answer"}
                 name, jobs, open_jobs = res
             jobs.sort(key=lambda j: j.get("postedAt") or "", reverse=True)
-            depts = Counter((j.get("department") or "Unspecified").split(",")[0].strip() for j in jobs)
+            depts = Counter((j.get("department") or j.get("team") or "Unspecified").split(",")[0].strip() for j in jobs)
             places = Counter(p for j in jobs for p in ((j.get("locations") or [j.get("location")])[:3]) if p)
             return {"company": company, "companyName": name, "found": True, "ats": ats, "board": slug,
                     "openJobs": open_jobs, "matching": len(jobs),
