@@ -8,7 +8,11 @@
       "type": "array",
       "description": "One per line. Use a company website (stripe.com), a careers page URL (jobs.lever.co/palantir, jobs.ashbyhq.com/openai, boards.greenhouse.io/airbnb, apply.workable.com/huggingface, careers.smartrecruiters.com/BoschGroup, channable.recruitee.com), 'ats:board' (greenhouse:stripe) or just a name (openai).",
       "editor": "stringList",
-      "prefill": ["https://jobs.ashbyhq.com/openai", "https://jobs.lever.co/palantir", "stripe.com"]
+      "prefill": [
+        "https://jobs.ashbyhq.com/openai",
+        "https://jobs.lever.co/palantir",
+        "stripe.com"
+      ]
     },
     "keywords": {
       "title": "Keywords",
@@ -38,12 +42,14 @@
     "includeRemoteInLocationFilter": {
       "title": "Keep remote jobs when filtering by location",
       "type": "boolean",
-      "default": true
+      "default": true,
+      "description": "When filtering by location, also keep jobs marked remote."
     },
     "remoteOnly": {
       "title": "Remote jobs only",
       "type": "boolean",
-      "default": false
+      "default": false,
+      "description": "Keep only jobs marked remote (or with 'remote' in the location)."
     },
     "departments": {
       "title": "Departments or teams",
@@ -70,9 +76,20 @@
       "title": "Job description",
       "type": "string",
       "editor": "select",
-      "enum": ["text", "html", "both", "none"],
-      "enumTitles": ["Plain text", "HTML", "Both", "Leave out (fastest)"],
-      "default": "text"
+      "enum": [
+        "text",
+        "html",
+        "both",
+        "none"
+      ],
+      "enumTitles": [
+        "Plain text",
+        "HTML",
+        "Both",
+        "Leave out (fastest)"
+      ],
+      "default": "text",
+      "description": "Plain text is best for spreadsheets and AI tools. Leaving it out makes runs faster for big boards."
     },
     "onlyNewJobs": {
       "title": "Only new jobs since the last run",
@@ -88,5 +105,7 @@
       "editor": "textfield"
     }
   },
-  "required": ["companies"]
+  "required": [
+    "companies"
+  ]
 }
