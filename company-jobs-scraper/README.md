@@ -29,7 +29,7 @@ Just give it a list of companies. Use whatever you have:
 
 Salary is filled in whenever the company publishes it (Ashby, Lever, Recruitee and Greenhouse pay-transparency ranges).
 
-On **Workday**, `department` comes from the site's job family, the posting date from the job page, and `jobId` is the requisition ID (e.g. JR2031794). Large Workday sites with more than 2,000 open jobs are split automatically, so you still get every job.
+On **Workday**, `department` comes from the site's job family (filled when you use a filter or no job cap, since the Actor then reads the site family by family), the posting date from the job page, and `jobId` is the requisition ID (e.g. JR2031794). Large Workday sites with more than 2,000 open jobs are split automatically, so you still get every job. Workday limits how fast it answers automated requests, so Workday companies are read one request at a time: about 1–3 minutes for a big company.
 
 ## Filters
 
