@@ -10,7 +10,7 @@ import httpx
 import trafilatura
 from apify import Actor
 
-from .gnews import EDITIONS, UA, Decoder, feed_url, fetch, parse_feed
+from .gnews import EDITIONS, UA, Decoder, feed_url, fetch, parse_feed, same_site
 
 EVENT = "article"
 WHEN = {"1h": "1h", "1d": "1d", "7d": "7d", "30d": "30d", "1y": "1y"}
@@ -91,8 +91,15 @@ async def main() -> None:
                 items = items[:per_feed]
                 if decode and items:
                     urls = await decoder.decode_many([i["googleNewsUrl"] for i in items])
+                    bad = 0
                     for i in items:
-                        i["url"] = urls.get(i["googleNewsUrl"])
+                        u = urls.get(i["googleNewsUrl"])
+                        if u and not same_site(u, i["sourceUrl"]):
+                            bad += 1
+                            u = None
+                        i["url"] = u
+                    if bad:
+                        Actor.log.warning(f"{bad} decoded links did not match their publisher and were left empty")
                 if want_text and items:
                     sem = asyncio.Semaphore(6)
 

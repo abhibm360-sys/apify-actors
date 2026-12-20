@@ -140,12 +140,23 @@ async def signature(http: httpx.AsyncClient, aid: str) -> tuple[str, str] | None
     return None
 
 
+def same_site(url: str | None, source_url: str | None) -> bool:
+    from urllib.parse import urlparse
+    if not url or not source_url:
+        return True
+    a = (urlparse(url).hostname or "").lower().removeprefix("www.")
+    b = (urlparse(source_url).hostname or "").lower().removeprefix("www.")
+    return not a or not b or a == b or a.endswith("." + b) or b.endswith("." + a)
+
+
 async def decode_batch(http: httpx.AsyncClient, items: list[tuple[str, str, str]]) -> dict[str, str]:
-    """items: (article_id, timestamp, signature) -> {article_id: url}"""
+    """items: (article_id, timestamp, signature) -> {article_id: url}. Each request carries its own index, because
+    batchexecute does not return answers in request order."""
     if not items:
         return {}
     reqs = [["Fbv4je", f'["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],'
-                       f'"X","X",1,[1,1,1],1,1,null,0,0,null,0],"{aid}",{ts},"{sg}"]'] for aid, ts, sg in items]
+                       f'"X","X",1,[1,1,1],1,1,null,0,0,null,0],"{aid}",{ts},"{sg}"]', None, str(k + 1)]
+            for k, (aid, ts, sg) in enumerate(items)]
     payload = "f.req=" + quote(json.dumps([reqs]))
     for i in range(3):
         try:
@@ -161,20 +172,27 @@ async def decode_batch(http: httpx.AsyncClient, items: list[tuple[str, str, str]
         if r.status_code != 200:
             return {}
         out = {}
-        try:
-            body = json.loads(r.text.split("\n\n", 1)[1])
-        except (IndexError, ValueError):
-            return {}
-        urls = []
-        for row in body:
-            if isinstance(row, list) and len(row) > 2 and row[0] == "wrb.fr" and isinstance(row[2], str):
+        for chunk in r.text.split("\n"):
+            chunk = chunk.strip()
+            if not chunk.startswith("[["):
+                continue
+            try:
+                rows = json.loads(chunk)
+            except ValueError:
+                continue
+            for row in rows:
+                if not (isinstance(row, list) and len(row) > 6 and row[0] == "wrb.fr" and isinstance(row[2], str)):
+                    continue
                 try:
-                    urls.append(json.loads(row[2])[1])
+                    url = json.loads(row[2])[1]
                 except (ValueError, IndexError, TypeError):
-                    urls.append(None)
-        for (aid, _, _), url in zip(items, urls):
-            if url:
-                out[aid] = url
+                    continue
+                try:
+                    idx = int(row[6]) - 1
+                except (ValueError, TypeError):
+                    idx = 0 if len(items) == 1 else -1
+                if 0 <= idx < len(items) and isinstance(url, str) and url.startswith("http"):
+                    out[items[idx][0]] = url
         return out
     return {}
 
@@ -204,5 +222,11 @@ class Decoder:
                 return (aid, s[1], s[0]) if s else None
         sigs = [s for s in await asyncio.gather(*(sig(a) for a in dict.fromkeys(todo))) if s]
         for i in range(0, len(sigs), 10):
-            self.cache.update(await decode_batch(self.http, sigs[i:i + 10]))
+            batch = sigs[i:i + 10]
+            got = await decode_batch(self.http, batch)
+            self.cache.update(got)
+            for s in batch:  # anything the batch didn't answer: ask one at a time (unambiguous)
+                if s[0] not in got:
+                    self.cache.update(await decode_batch(self.http, [s]))
+                    await asyncio.sleep(0.2)
         return {u: self.cache.get(aid) for u, aid in ids.items() if aid and self.cache.get(aid)}
