@@ -11,8 +11,13 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+import logging
+
 import httpx
 from bs4 import BeautifulSoup
+
+log = logging.getLogger("apify")
+LAST_ERROR: dict = {}
 
 ATS = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "workday")
 UA = "Mozilla/5.0 (compatible; company-jobs-scraper/1.0; +https://apify.com/abhi_b_m/company-jobs-scraper)"
@@ -107,11 +112,12 @@ async def get_json(http: httpx.AsyncClient, url: str, **kw: Any) -> tuple[int, A
     return 0, None
 
 
-async def post_json(http: httpx.AsyncClient, url: str, payload: dict) -> tuple[int, Any]:
+async def post_json(http: httpx.AsyncClient, url: str, payload: dict, headers: dict | None = None) -> tuple[int, Any]:
     for attempt in range(3):
         try:
-            r = await http.post(url, json=payload)
-        except httpx.HTTPError:
+            r = await http.post(url, json=payload, headers=headers)
+        except httpx.HTTPError as e:
+            LAST_ERROR.update(url=url, status=0, error=f"{type(e).__name__}: {e}"[:300])
             if attempt == 2:
                 return 0, None
             await asyncio.sleep(1.5 * (attempt + 1))
@@ -119,9 +125,12 @@ async def post_json(http: httpx.AsyncClient, url: str, payload: dict) -> tuple[i
         if r.status_code in (429, 500, 502, 503, 504) and attempt < 2:
             await asyncio.sleep(2 * (attempt + 1))
             continue
+        if r.status_code != 200:
+            LAST_ERROR.update(url=url, status=r.status_code, error=r.text[:300], server=r.headers.get("server"))
         try:
             return r.status_code, r.json() if r.status_code == 200 else None
         except ValueError:
+            LAST_ERROR.update(url=url, status=r.status_code, error="not JSON: " + r.text[:200])
             return r.status_code, None
     return 0, None
 
@@ -340,7 +349,9 @@ def wd_facets(facets: Any) -> list[tuple[str, list[tuple[str, int, str]]]]:
 async def wd_name(http, board: str, tenant: str) -> str:
     """Company name from the career site's og:title ('Careers at NVIDIA' -> 'NVIDIA')."""
     try:
-        r = await http.get(board, headers={"Accept": "text/html"}, timeout=15)
+        r = await http.get(board, headers={"Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US"}, timeout=20)
+        if r.status_code != 200:
+            log.warning(f"Workday career page {board} answered {r.status_code} (server {r.headers.get('server')})")
         m = re.search(r'property="og:title"\s+content="([^"]+)"', r.text) or re.search(r'content="([^"]+)"\s+property="og:title"', r.text)
     except httpx.HTTPError:
         m = None
@@ -359,11 +370,15 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
     2,000-result limit. Job details are fetched later, only for the jobs that will be saved."""
     tenant, site, api, board = wd_parts(slug)
     body = lambda facets, off: {"appliedFacets": facets, "limit": WD_PAGE, "offset": off, "searchText": ""}
-    st, first = await post_json(http, api + "/jobs", body({}, 0))
+    # Open the career site first, as a browser does: it gives the company name and Workday's session cookies.
+    name = await wd_name(http, board, tenant)
+    hdrs = {"Accept": "application/json", "Accept-Language": "en-US", "Origin": board.split("/", 3)[0] + "//" + board.split("/", 3)[2],
+            "Referer": board}
+    st, first = await post_json(http, api + "/jobs", body({}, 0), hdrs)
     if st != 200 or not isinstance(first, dict) or "jobPostings" not in first:
+        log.warning(f"Workday {api}/jobs answered {LAST_ERROR.get('status')}: {LAST_ERROR.get('error')!r} (server {LAST_ERROR.get('server')})")
         return None
     total = int(first.get("total") or 0)
-    name = await wd_name(http, board, tenant)
     postings, seen = [], set()
 
     def add(items, dept=None):
@@ -379,7 +394,7 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
         while off < min(count, WD_CAP):
             if not full and limit and len(postings) >= limit:
                 return
-            st, d = await post_json(http, api + "/jobs", body(facets, off))
+            st, d = await post_json(http, api + "/jobs", body(facets, off), hdrs)
             items = (d or {}).get("jobPostings") if st == 200 else None
             if not items:
                 return
@@ -448,7 +463,7 @@ async def workday_details(http, j, want_desc):
     j.pop("_multi", None)
     if not path:
         return j
-    st, d = await get_json(http, path)
+    st, d = await get_json(http, path, headers={"Accept": "application/json", "Accept-Language": "en-US"})
     info = (d or {}).get("jobPostingInfo") if st == 200 and isinstance(d, dict) else None
     if not info:
         return j
