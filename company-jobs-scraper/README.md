@@ -99,6 +99,7 @@ Pay per result: **$3 per 1,000 jobs** (less on higher Apify plans). Companies th
 
 - Data comes from the **public job-board APIs** these platforms provide so companies can show jobs on their own sites. No login, no personal data.
 - If a website isn't found, try its careers page URL instead. For **Workday**, always paste the careers URL (the `…myworkdayjobs.com/…` address): Workday sites can't be guessed from a company name.
+- A few companies put extra bot protection in front of their Workday site (for example NVIDIA, behind Cloudflare). If a site refuses, the run log says so, the company is skipped and you pay nothing for it.
 - iCIMS and Taleo career sites aren't supported yet — tell me in the Issues tab if you need one.
 - Not affiliated with Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee.
 

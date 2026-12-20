@@ -385,7 +385,12 @@ async def workday(http, slug, want_desc, limit=None, full=True, departments=None
             "Referer": board}
     st, first = await post_json(http, api + "/jobs", body({}, 0), hdrs)
     if st != 200 or not isinstance(first, dict) or "jobPostings" not in first:
-        log.warning(f"Workday {api}/jobs answered {LAST_ERROR.get('status')}: {LAST_ERROR.get('error')!r} (server {LAST_ERROR.get('server')})")
+        err, server = str(LAST_ERROR.get("error") or ""), str(LAST_ERROR.get("server") or "")
+        if st in (403, 429) and ("cloudflare" in server.lower() or "<html" in err.lower()):
+            log.warning(f"{board}: this company's Workday site is behind bot protection and refused the request "
+                        f"(HTTP {st}). Skipped, nothing charged. Try it again later on its own.")
+        else:
+            log.warning(f"Workday {api}/jobs answered {st}: {err[:150]!r}")
         return None
     total = int(first.get("total") or 0)
     postings, seen = [], set()
