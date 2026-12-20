@@ -1,0 +1,100 @@
+# Company Career Pages Jobs Scraper
+
+Get **every open job from company career pages** in one clean format — straight from the official public job-board APIs of **Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee**.
+
+Just give it a list of companies. Use whatever you have:
+
+- a **company website**: `stripe.com` (the Actor finds which careers platform it uses)
+- a **careers page URL**: `jobs.lever.co/palantir`, `jobs.ashbyhq.com/openai`, `boards.greenhouse.io/airbnb`, `apply.workable.com/huggingface`, `careers.smartrecruiters.com/BoschGroup`, `channable.recruitee.com`
+- a **board name with its platform**: `greenhouse:stripe`
+- or just a **name**: `openai`
+
+## What you get for each job
+
+| Field | Example |
+|---|---|
+| `company` | OpenAI |
+| `title` | Technical Program Manager, Compute Infrastructure |
+| `department`, `team` | Technical Program Management |
+| `location`, `locations`, `country` | San Francisco · United States |
+| `remote`, `workplaceType` | true · Hybrid |
+| `employmentType` | FullTime |
+| `postedAt`, `updatedAt` | 2026-11-05T02:20:02+00:00 |
+| `salaryMin`, `salaryMax`, `salaryCurrency`, `salaryPeriod`, `salaryText` | 207000 · 285000 · USD · 1 YEAR · "$207K – $285K • Offers Equity" |
+| `url`, `applyUrl` | links to the job and the application form |
+| `descriptionText` / `descriptionHtml` | the full job description |
+| `ats`, `boardUrl`, `jobId`, `companyInput`, `scrapedAt` | where the job came from |
+
+Salary is filled in whenever the company publishes it (Ashby, Lever, Recruitee and Greenhouse pay-transparency ranges).
+
+## Filters
+
+- **Keywords** in the title, department or team (optionally in the description too)
+- **Exclude** titles containing words like `intern` or `senior`
+- **Locations** (e.g. `London`, `Germany`), with an option to keep remote jobs
+- **Remote only**
+- **Departments or teams**
+- **Posted within the last N days**
+- **Max jobs per company** (newest first)
+
+## Monitor companies for new jobs
+
+Turn on **Only new jobs since the last run** and put the Actor on a [schedule](https://docs.apify.com/platform/schedules) (for example every morning). Each run returns only jobs that weren't there before — perfect for alerts to Slack, email, Google Sheets or your CRM through Apify integrations, Zapier or Make.
+
+## Use cases
+
+- **Job boards and newsletters**: build a niche board (remote, AI, climate, a city) from the companies you choose.
+- **Sales and lead generation**: find companies hiring for roles that signal they need your product (e.g. "data engineer", "SOC analyst").
+- **Recruiting and talent intelligence**: track competitors' hiring, new teams and locations.
+- **Job seekers**: watch your dream companies and get only the new roles.
+- **AI agents and RAG**: clean, structured job data with full descriptions.
+- **Market research**: salary ranges, remote share and hiring trends by company.
+
+## Input example
+
+```json
+{
+  "companies": ["stripe.com", "https://jobs.ashbyhq.com/openai", "https://jobs.lever.co/palantir"],
+  "keywords": ["engineer", "data"],
+  "locations": ["London", "New York"],
+  "postedWithinDays": 30,
+  "maxJobsPerCompany": 50,
+  "descriptionFormat": "text"
+}
+```
+
+## Output example
+
+```json
+{
+  "company": "OpenAI",
+  "ats": "ashby",
+  "title": "Technical Program Manager, Compute Infrastructure",
+  "department": "Technical Program Management",
+  "location": "San Francisco",
+  "remote": true,
+  "workplaceType": "Hybrid",
+  "employmentType": "FullTime",
+  "postedAt": "2026-11-05T02:20:02.702000+00:00",
+  "salaryMin": 207000,
+  "salaryMax": 285000,
+  "salaryCurrency": "USD",
+  "salaryText": "$207K – $285K • Offers Equity",
+  "url": "https://jobs.ashbyhq.com/openai/...",
+  "descriptionText": "About the team ..."
+}
+```
+
+A summary of which board each company uses, how many jobs are open and how many were saved is stored in the run's key-value store as `OUTPUT`.
+
+## Pricing
+
+Pay per result: **$3 per 1,000 jobs** (less on higher Apify plans). Companies that can't be found cost nothing. Set a maximum cost per run in the run options and the Actor stops there.
+
+## Good to know
+
+- Data comes from the **public job-board APIs** these platforms provide so companies can show jobs on their own sites. No login, no personal data.
+- If a website isn't found, try its careers page URL instead. Workday, iCIMS and Taleo career sites aren't supported yet — tell me in the Issues tab if you need one.
+- Not affiliated with Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee.
+
+Questions, bugs or a platform you'd like added? Open an issue on the **Issues** tab — I reply quickly.

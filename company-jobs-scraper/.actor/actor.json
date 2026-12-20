@@ -1,0 +1,28 @@
+{
+  "actorSpecification": 1,
+  "name": "company-jobs-scraper",
+  "title": "Company Career Pages Jobs Scraper (Greenhouse, Lever, Ashby & more)",
+  "description": "Get every open job from company career pages on Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee. Give a website, a careers URL or a name; it finds the board and returns clean job data with salary, remote and dates.",
+  "version": "1.0",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "views": {
+        "overview": {
+          "title": "Jobs",
+          "transformation": {"fields": ["company", "title", "department", "location", "remote", "workplaceType", "employmentType", "postedAt", "salaryText", "salaryMin", "salaryMax", "salaryCurrency", "url", "ats"]},
+          "display": {"component": "table", "properties": {"url": {"format": "link"}, "postedAt": {"format": "date"}}}
+        },
+        "full": {
+          "title": "Jobs with descriptions",
+          "transformation": {"fields": ["company", "title", "department", "team", "location", "locations", "country", "remote", "workplaceType", "employmentType", "postedAt", "updatedAt", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "salaryText", "url", "applyUrl", "ats", "boardUrl", "jobId", "companyInput", "descriptionText", "scrapedAt"]},
+          "display": {"component": "table"}
+        }
+      }
+    }
+  }
+}

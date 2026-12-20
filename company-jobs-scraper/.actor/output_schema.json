@@ -1,0 +1,8 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Company jobs output",
+  "properties": {
+    "jobs": {"type": "string", "title": "Jobs", "description": "One row per open job.", "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"},
+    "summary": {"type": "string", "title": "Companies summary", "description": "Which board each company uses, open jobs and jobs saved.", "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/OUTPUT"}
+  }
+}

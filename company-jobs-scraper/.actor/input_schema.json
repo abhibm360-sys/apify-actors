@@ -1,0 +1,92 @@
+{
+  "title": "Company Career Pages Jobs Scraper",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "companies": {
+      "title": "Companies",
+      "type": "array",
+      "description": "One per line. Use a company website (stripe.com), a careers page URL (jobs.lever.co/palantir, jobs.ashbyhq.com/openai, boards.greenhouse.io/airbnb, apply.workable.com/huggingface, careers.smartrecruiters.com/BoschGroup, channable.recruitee.com), 'ats:board' (greenhouse:stripe) or just a name (openai).",
+      "editor": "stringList",
+      "prefill": ["https://jobs.ashbyhq.com/openai", "https://jobs.lever.co/palantir", "stripe.com"]
+    },
+    "keywords": {
+      "title": "Keywords",
+      "type": "array",
+      "description": "Keep jobs whose title, department or team contains any of these words (e.g. engineer, data, sales). Leave empty for all jobs.",
+      "editor": "stringList",
+      "sectionCaption": "Filters"
+    },
+    "searchInDescription": {
+      "title": "Also search keywords in the job description",
+      "type": "boolean",
+      "description": "Slower for SmartRecruiters boards, because each description is fetched separately.",
+      "default": false
+    },
+    "excludeKeywords": {
+      "title": "Exclude titles containing",
+      "type": "array",
+      "description": "Drop jobs whose title contains any of these (e.g. intern, senior).",
+      "editor": "stringList"
+    },
+    "locations": {
+      "title": "Locations",
+      "type": "array",
+      "description": "Keep jobs whose location contains any of these (e.g. London, Germany, New York). Leave empty for all locations.",
+      "editor": "stringList"
+    },
+    "includeRemoteInLocationFilter": {
+      "title": "Keep remote jobs when filtering by location",
+      "type": "boolean",
+      "default": true
+    },
+    "remoteOnly": {
+      "title": "Remote jobs only",
+      "type": "boolean",
+      "default": false
+    },
+    "departments": {
+      "title": "Departments or teams",
+      "type": "array",
+      "description": "Keep jobs whose department or team contains any of these (e.g. Engineering, Marketing).",
+      "editor": "stringList"
+    },
+    "postedWithinDays": {
+      "title": "Posted within the last N days",
+      "type": "integer",
+      "description": "Leave empty for all open jobs.",
+      "minimum": 1
+    },
+    "maxJobsPerCompany": {
+      "title": "Max jobs per company",
+      "type": "integer",
+      "description": "0 = all matching jobs. Newest jobs come first.",
+      "default": 0,
+      "minimum": 0,
+      "prefill": 25,
+      "sectionCaption": "Output"
+    },
+    "descriptionFormat": {
+      "title": "Job description",
+      "type": "string",
+      "editor": "select",
+      "enum": ["text", "html", "both", "none"],
+      "enumTitles": ["Plain text", "HTML", "Both", "Leave out (fastest)"],
+      "default": "text"
+    },
+    "onlyNewJobs": {
+      "title": "Only new jobs since the last run",
+      "type": "boolean",
+      "description": "For scheduled monitoring: remembers jobs already returned (in a named key-value store in your account) and outputs only new ones.",
+      "default": false
+    },
+    "stateStoreName": {
+      "title": "Memory store name",
+      "type": "string",
+      "description": "Name of the key-value store used by 'Only new jobs'. Use a different name for each separate watch list.",
+      "default": "company-jobs-scraper-state",
+      "editor": "textfield"
+    }
+  },
+  "required": ["companies"]
+}
