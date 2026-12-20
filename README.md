@@ -1,0 +1,9 @@
+# Apify Actors by abhi_b_m
+
+Small, focused tools published on the [Apify Store](https://apify.com/store).
+
+| Actor | What it does |
+|---|---|
+| [pdf-table-extractor](pdf-table-extractor/) | Extracts every table from PDFs into Excel, CSV and JSON |
+
+Built and tested with AI-assisted tools; every release is tested before publishing.
