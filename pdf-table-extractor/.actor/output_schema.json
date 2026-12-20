@@ -1,0 +1,24 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "PDF Table Extractor output",
+  "properties": {
+    "tables": {
+      "type": "string",
+      "title": "Tables",
+      "description": "One row per table found, with its page, size, header, rows and download links.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    },
+    "files": {
+      "type": "string",
+      "title": "Excel and CSV files",
+      "description": "The Excel workbook for each PDF and a CSV file for each table.",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/keys"
+    },
+    "summary": {
+      "type": "string",
+      "title": "Run summary",
+      "description": "Files processed, pages, tables found and links to each workbook.",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/OUTPUT"
+    }
+  }
+}

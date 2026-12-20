@@ -13,10 +13,26 @@
       "views": {
         "overview": {
           "title": "Tables",
-          "transformation": {"fields": ["sourceUrl", "page", "table", "rows", "columns", "detectedBy", "header", "excelUrl", "csvUrl", "error"]},
-          "display": {"component": "table"}
+          "transformation": {
+            "fields": [
+              "sourceUrl",
+              "page",
+              "table",
+              "rows",
+              "columns",
+              "detectedBy",
+              "header",
+              "excelUrl",
+              "csvUrl",
+              "error"
+            ]
+          },
+          "display": {
+            "component": "table"
+          }
         }
       }
     }
-  }
+  },
+  "output": "./output_schema.json"
 }
