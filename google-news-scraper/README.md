@@ -17,6 +17,12 @@
 | `articleTextError` | why the text is missing, when a publisher page couldn't be read |
 | `googleNewsUrl` | the original Google News link |
 
+One real row, from a run on 20 Dec 2026 (search term `ISRO`, India edition, fields shown in the console's Articles view):
+
+| publishedAt | title | source | url | query | country | language |
+|---|---|---|---|---|---|---|
+| 2026-12-20 01:39:07 UTC | GSLV-F18/NVS-03 Mission | Press Information Bureau | `https://www.pib.gov.in/FactsheetDetails.aspx?id=151153&NoteId=151153&ModuleId=16` | ISRO | IN | hi |
+
 **What it costs:** **$4 per 1,000 articles saved** ($3.50 on the Scale plan, $3 on Business). Link decoding and full text are included; there is no extra charge for them. Set a maximum cost per run and the Actor stops there.
 
 ## Run it in three steps
