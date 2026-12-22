@@ -24,7 +24,7 @@
 }
 ```
 
-**What it costs:** **$3 per 1,000 jobs saved** (less on higher Apify plans). You pay only for jobs that pass your filters. Companies that can't be found, or that refuse the request, cost nothing. Set a maximum cost per run and the Actor stops there.
+**What it costs:** **$6 per 1,000 jobs saved** ($5 on the Scale plan, $4 on Business). You pay only for jobs that pass your filters. Companies that can't be found, or that refuse the request, cost nothing. Set a maximum cost per run and the Actor stops there.
 
 ## Run it in three steps
 

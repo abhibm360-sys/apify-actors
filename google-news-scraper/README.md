@@ -17,7 +17,7 @@
 | `articleTextError` | why the text is missing, when a publisher page couldn't be read |
 | `googleNewsUrl` | the original Google News link |
 
-**What it costs:** **$3 per 1,000 articles saved** (less on higher Apify plans). Link decoding and full text are included; there is no extra charge for them. Set a maximum cost per run and the Actor stops there.
+**What it costs:** **$4 per 1,000 articles saved** ($3.50 on the Scale plan, $3 on Business). Link decoding and full text are included; there is no extra charge for them. Set a maximum cost per run and the Actor stops there.
 
 ## Run it in three steps
 
