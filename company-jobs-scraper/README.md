@@ -1,17 +1,51 @@
 # Company Career Pages Jobs Scraper
 
-Get **every open job from company career pages** in one clean format — straight from the official public job-board APIs of **Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee**.
+**Who it's for:** people who need the open jobs at companies *they choose*: niche job boards and newsletters, sales teams that use hiring as a buying signal, recruiters tracking competitors, and AI agents that need clean job data.
 
-Workday runs the career sites of most large companies (NVIDIA, Salesforce, Walmart and thousands more), so you can pull big-company jobs and startup jobs in the same run.
+**What you get:** every open job at each company, in one format, read live from the company's own careers platform: **Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Recruitee**. One row per job, like this:
 
-Just give it a list of companies. Use whatever you have:
+```json
+{
+  "company": "OpenAI",
+  "ats": "ashby",
+  "title": "Technical Program Manager, Compute Infrastructure",
+  "department": "Technical Program Management",
+  "location": "San Francisco",
+  "remote": true,
+  "workplaceType": "Hybrid",
+  "employmentType": "FullTime",
+  "postedAt": "2026-11-05T02:20:02.702000+00:00",
+  "salaryMin": 207000,
+  "salaryMax": 285000,
+  "salaryCurrency": "USD",
+  "salaryText": "$207K – $285K • Offers Equity",
+  "url": "https://jobs.ashbyhq.com/openai/...",
+  "descriptionText": "About the team ..."
+}
+```
 
-- a **company website**: `stripe.com` (the Actor finds which careers platform it uses)
-- a **careers page URL**: `nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/openai`, `boards.greenhouse.io/airbnb`, `apply.workable.com/huggingface`, `careers.smartrecruiters.com/BoschGroup`, `channable.recruitee.com`
-- a **board name with its platform**: `greenhouse:stripe`
-- or just a **name**: `openai`
+**What it costs:** **$3 per 1,000 jobs saved** (less on higher Apify plans). You pay only for jobs that pass your filters. Companies that can't be found, or that refuse the request, cost nothing. Set a maximum cost per run and the Actor stops there.
 
-## What you get for each job
+## Run it in three steps
+
+1. **List your companies**, in whatever form you have:
+   - a company website: `stripe.com` (the Actor finds which careers platform it uses)
+   - a careers page URL: `nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite`, `jobs.lever.co/palantir`, `jobs.ashbyhq.com/openai`, `boards.greenhouse.io/airbnb`, `apply.workable.com/huggingface`, `careers.smartrecruiters.com/BoschGroup`, `channable.recruitee.com`
+   - a board name with its platform: `greenhouse:stripe`
+   - or just a name: `openai`
+2. **Add filters if you want them** (keywords, locations, remote only, departments, posted in the last N days, max jobs per company).
+3. **Press Start.** Download the results as JSON, CSV or Excel, or send them on through the Apify API, integrations, Zapier or Make.
+
+## Limits, and what it does not do
+
+- It reads the companies **you list**. It is not a search across all companies, and it does not read LinkedIn, Indeed or other job sites.
+- **Workday needs the careers URL** (the `…myworkdayjobs.com/…` address). Workday sites can't be guessed from a company name.
+- **Workday is slower.** Workday limits automated requests, so its sites are read one request at a time: about 1–3 minutes for a big company. Some companies put extra bot protection in front of their Workday site; if a site refuses, the log says so, the company is skipped and you pay nothing for it. No proxies are used to get around it.
+- **Salary is there only when the company publishes it** (Ashby, Lever, Recruitee and Greenhouse pay-transparency ranges).
+- **iCIMS and Taleo** career sites aren't supported yet. Tell me in the Issues tab if you need one.
+- Data comes from the public job-board APIs these platforms provide so companies can show jobs on their own sites. No login, no personal data.
+
+## Every field you get
 
 | Field | Example |
 |---|---|
@@ -67,40 +101,10 @@ Turn on **Only new jobs since the last run** and put the Actor on a [schedule](h
 }
 ```
 
-## Output example
-
-```json
-{
-  "company": "OpenAI",
-  "ats": "ashby",
-  "title": "Technical Program Manager, Compute Infrastructure",
-  "department": "Technical Program Management",
-  "location": "San Francisco",
-  "remote": true,
-  "workplaceType": "Hybrid",
-  "employmentType": "FullTime",
-  "postedAt": "2026-11-05T02:20:02.702000+00:00",
-  "salaryMin": 207000,
-  "salaryMax": 285000,
-  "salaryCurrency": "USD",
-  "salaryText": "$207K – $285K • Offers Equity",
-  "url": "https://jobs.ashbyhq.com/openai/...",
-  "descriptionText": "About the team ..."
-}
-```
-
 A summary of which board each company uses, how many jobs are open and how many were saved is stored in the run's key-value store as `OUTPUT`.
-
-## Pricing
-
-Pay per result: **$3 per 1,000 jobs** (less on higher Apify plans). Companies that can't be found cost nothing. Set a maximum cost per run in the run options and the Actor stops there.
 
 ## Good to know
 
-- Data comes from the **public job-board APIs** these platforms provide so companies can show jobs on their own sites. No login, no personal data.
-- If a website isn't found, try its careers page URL instead. For **Workday**, always paste the careers URL (the `…myworkdayjobs.com/…` address): Workday sites can't be guessed from a company name.
-- A few companies put extra bot protection in front of their Workday site (for example NVIDIA, behind Cloudflare). If a site refuses, the run log says so, the company is skipped and you pay nothing for it.
-- iCIMS and Taleo career sites aren't supported yet — tell me in the Issues tab if you need one.
 - Not affiliated with Workday, Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee.
 
-Questions, bugs or a platform you'd like added? Open an issue on the **Issues** tab — I reply quickly.
+Questions, bugs or a platform you'd like added? Open an issue on the **Issues** tab.

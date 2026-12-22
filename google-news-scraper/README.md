@@ -1,29 +1,37 @@
 # Google News Scraper with Real Article Links
 
-Scrape **Google News** by search term, topic or edition and get clean article data with the **real publisher URL**, not a `news.google.com` redirect. Optionally pull the **full article text, author and image** from each publisher page.
+**Who it's for:** anyone who needs fresh news as data: media monitoring and PR, newsletters and briefings, market research, and AI agents or RAG pipelines that need links they can actually open.
 
-## Why this one
+**What you get:** Google News results by search term, topic or country edition, one row per article, with the **real publisher URL** in place of the `news.google.com/rss/articles/...` redirect that Google's feed gives you. Optionally the **full article text, author, image and description** from the publisher's page.
 
-- **Real links**: Google News RSS gives `news.google.com/rss/articles/...` redirect links. This Actor decodes them to the original article URL (e.g. `https://www.reuters.com/...`), so you can open, store or analyse the source directly.
-- **59 editions**: every country and language Google News offers, including India in English, Hindi, Tamil, Bengali, Telugu, Marathi and Malayalam. Run the same search in several editions at once.
-- **Search operators work**: `"exact phrase"`, `OR`, `-exclude`, `site:reuters.com`, `intitle:`, plus a time filter (last hour, day, week, month, year).
-- **Topics**: Top stories, World, Nation, Business, Technology, Entertainment, Sports, Science, Health.
-- **Full text (optional)**: main article text, author, image and description extracted from the publisher's page.
-- **Clean output**: no duplicates across searches, newest first, related coverage included.
-
-## Output
-
-| Field | Example |
+| Field | What it holds |
 |---|---|
-| `title` | Nvidia unveils new AI chips at CES |
-| `source`, `sourceUrl` | Reuters · https://www.reuters.com |
-| `url` | https://www.reuters.com/technology/... |
-| `publishedAt` | 2026-12-20T08:00:00+00:00 |
+| `title` | the headline |
+| `source`, `sourceUrl` | the publisher's name and site |
+| `url` | the article's address on the publisher's site (decoded from Google's redirect) |
+| `publishedAt` | publication time, ISO 8601, UTC |
 | `query` / `topic` | the search or topic that found it |
-| `country`, `language` | US · en-US |
+| `country`, `language` | the Google News edition, e.g. `US` · `en-US` |
 | `relatedArticles` | other outlets covering the same story (topic feeds) |
-| `articleText`, `author`, `image`, `articleDescription` | when "extract full article text" is on |
+| `articleText`, `author`, `image`, `articleDescription` | filled when "extract full article text" is on |
+| `articleTextError` | why the text is missing, when a publisher page couldn't be read |
 | `googleNewsUrl` | the original Google News link |
+
+**What it costs:** **$3 per 1,000 articles saved** (less on higher Apify plans). Link decoding and full text are included; there is no extra charge for them. Set a maximum cost per run and the Actor stops there.
+
+## Run it in three steps
+
+1. **Say what to look for:** search terms (operators work: `"exact phrase"`, `OR`, `-exclude`, `site:reuters.com`, `intitle:`), and/or topics (Top stories, World, Nation, Business, Technology, Entertainment, Sports, Science, Health).
+2. **Pick editions and a time range:** 59 country and language editions, including India in English, Hindi, Tamil, Bengali, Telugu, Marathi and Malayalam; last hour, day, week, month or year. Turn on full article text if you need it.
+3. **Press Start.** Results come newest first with duplicates across searches removed. Download as JSON, CSV or Excel, or put the Actor on a [schedule](https://docs.apify.com/platform/schedules) and send new articles to Slack, email, Google Sheets or a webhook.
+
+## Limits, and what it does not do
+
+- **About 100 articles per search or topic feed.** That is Google News's own limit. For more, split a broad search into narrower ones, or run shorter time ranges on a schedule.
+- **Full text is not guaranteed.** Some publisher pages block automated reading or are paywalled. Those articles still come with title, source, date and link, plus a note in `articleTextError`. It does not get around paywalls or logins.
+- **A link is left empty rather than guessed.** If a decoded link doesn't match the article's publisher, `url` is empty and `googleNewsUrl` still works.
+- It reads Google News only, not Bing News or publishers' own archives.
+- Not affiliated with Google. Article content belongs to its publishers; use it in line with their terms.
 
 ## Input example
 
@@ -41,20 +49,9 @@ Scrape **Google News** by search term, topic or edition and get clean article da
 
 ## Use cases
 
-- **Media monitoring and PR**: track mentions of your brand, competitors or executives, every hour on a [schedule](https://docs.apify.com/platform/schedules).
+- **Media monitoring and PR**: track mentions of your brand, competitors or executives every hour.
 - **AI agents, RAG and newsletters**: fresh news with real links and full text for summaries and briefings.
 - **Market and investment research**: follow companies, sectors and keywords across countries.
 - **Content and SEO**: see what's being covered and who ranks in Google News.
-- **Alerts**: send new articles to Slack, email, Google Sheets or a webhook with Apify integrations, Zapier or Make.
 
-## Pricing
-
-Pay per result: **$3 per 1,000 articles** (less on higher Apify plans), including link decoding and full text. Set a maximum cost per run in the run options and the Actor stops there.
-
-## Good to know
-
-- Google News returns up to about 100 articles per search or topic feed. For more, split a broad search into narrower ones or use shorter time ranges on a schedule.
-- A few publisher pages block automated reading or are paywalled; those articles still come with title, source, date and link, plus a note in `articleTextError`.
-- Not affiliated with Google. Article content belongs to its publishers; use it in line with their terms.
-
-Questions or ideas? Open an issue on the **Issues** tab — I reply quickly.
+Questions or ideas? Open an issue on the **Issues** tab.
