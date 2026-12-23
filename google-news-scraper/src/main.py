@@ -10,7 +10,7 @@ import httpx
 import trafilatura
 from apify import Actor
 
-from .gnews import EDITIONS, UA, Decoder, feed_url, fetch, parse_feed, same_site
+from .gnews import EDITIONS, UA, Decoder, feed_url, fetch, filter_by_title, parse_feed, same_site
 
 EVENT = "article"
 WHEN = {"1h": "1h", "1d": "1d", "7d": "7d", "30d": "30d", "1y": "1y"}
@@ -56,6 +56,7 @@ async def main() -> None:
         decode = inp.get("decodeUrls", True)
         want_text = bool(inp.get("extractArticleText"))
         dedupe = inp.get("deduplicate", True)
+        match_title = bool(inp.get("matchTitle"))
         exclude_sources = [s.lower() for s in norm(inp.get("excludeSources"))]
         since = datetime.now(timezone.utc) - SPAN[when] if when else None
 
@@ -80,6 +81,9 @@ async def main() -> None:
                     Actor.log.warning(f"[{n}/{len(jobs)}] could not read feed {url}: {e}")
                     continue
                 found = len(items)
+                off_title = 0
+                if match_title and kind == "search":
+                    items, off_title = filter_by_title(items, value)
                 if since:
                     items = [i for i in items if not i["publishedAt"] or datetime.fromisoformat(i["publishedAt"]) >= since]
                 if exclude_sources:
@@ -134,5 +138,6 @@ async def main() -> None:
                 total += pushed
                 decoded = sum(1 for x in rows if x["url"])
                 Actor.log.info(f"[{n}/{len(jobs)}] {kind} '{value}' ({ed}): {found} in feed, {pushed} saved"
-                               + (f", {decoded} publisher links" if decode else ""))
+                               + (f", {decoded} publisher links" if decode else "")
+                               + (f", {off_title} left out (search words not in the headline)" if off_title else ""))
         await Actor.set_status_message(f"Saved {total} articles.", is_terminal=True)

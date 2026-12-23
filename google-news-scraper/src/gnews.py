@@ -6,6 +6,7 @@ import base64
 import html
 import json
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -108,6 +109,63 @@ def parse_feed(xml_text: str) -> list[dict]:
                     "publishedAt": iso(it.findtext("pubDate")), "googleNewsUrl": (it.findtext("link") or "").strip(),
                     "guid": it.findtext("guid"), "relatedArticles": related[1:] if len(related) > 1 else []})
     return out
+
+
+# ------------------------------------------------------------ headline match (optional)
+def _wordish(ch: str) -> bool:
+    return ch.isalnum() or ch == "_" or unicodedata.category(ch).startswith("M")
+
+
+def _has(term: str, text: str) -> bool:
+    """term appears in text as a whole word or phrase (case-insensitive, any script)."""
+    start = 0
+    while (k := text.find(term, start)) != -1:
+        end = k + len(term)
+        if (k == 0 or not _wordish(text[k - 1])) and (end == len(text) or not _wordish(text[end])):
+            return True
+        start = k + 1
+    return False
+
+
+def query_terms(query: str) -> list[list[str]]:
+    """Plain words and "quoted phrases" of a search, grouped by OR. Operators (site:, source:, when:, -word...)
+    are left to Google; intitle:word counts as a word."""
+    groups, cur = [], []
+    for quoted, bare in re.findall(r'"([^"]+)"|(\S+)', query or ""):
+        if quoted:
+            cur.append(quoted.casefold().strip())
+            continue
+        tok = bare
+        if tok in ("OR", "|"):
+            groups.append(cur)
+            cur = []
+            continue
+        if tok == "AND" or tok.startswith("-"):
+            continue
+        tok = tok.lstrip("+(").rstrip(")")
+        if ":" in tok:
+            op, _, rest = tok.partition(":")
+            if op.lower() not in ("intitle", "allintitle") or not rest:
+                continue
+            tok = rest
+        tok = tok.strip('"\'.,;!?').casefold()
+        if tok:
+            cur.append(tok)
+    groups.append(cur)
+    return [g for g in groups if g]
+
+
+def title_matches(query: str, title: str | None, source: str | None) -> bool:
+    groups = query_terms(query)
+    if not groups:
+        return True
+    text = f"{title or ''} \n {source or ''}".casefold()
+    return any(all(_has(t, text) for t in g) for g in groups)
+
+
+def filter_by_title(items: list[dict], query: str) -> tuple[list[dict], int]:
+    kept = [i for i in items if title_matches(query, i.get("title"), i.get("source"))]
+    return kept, len(items) - len(kept)
 
 
 # ------------------------------------------------------------ link decoding

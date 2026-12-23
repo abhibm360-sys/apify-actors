@@ -34,6 +34,7 @@ One real row, from a run on 20 Dec 2026 (search term `ISRO`, India edition, fiel
 ## Limits, and what it does not do
 
 - **About 100 articles per search or topic feed.** That is Google News's own limit. For more, split a broad search into narrower ones, or run shorter time ranges on a schedule.
+- **Search results can include headlines without your search words.** Google News matches the article's body text too, so a one-word search can bring back stories that only mention it in passing. Turn on **"Only headlines that contain the search words"** (`matchTitle`) to keep an article only when every search word or quoted phrase is in its headline or publisher name. It is off by default because it also removes relevant articles whose headline uses a different word or script (for example a Hindi headline for an English search word). It applies to search terms only, not topics or RSS URLs, and you are charged only for the articles kept.
 - **Full text is not guaranteed.** Some publisher pages block automated reading or are paywalled. Those articles still come with title, source, date and link, plus a note in `articleTextError`. It does not get around paywalls or logins.
 - **A link is left empty rather than guessed.** If a decoded link doesn't match the article's publisher, `url` is empty and `googleNewsUrl` still works.
 - It reads Google News only, not Bing News or publishers' own archives.
@@ -48,6 +49,7 @@ One real row, from a run on 20 Dec 2026 (search term `ISRO`, India edition, fiel
   "editions": ["US:en", "IN:en", "GB:en"],
   "timeRange": "1d",
   "maxArticlesPerQuery": 50,
+  "matchTitle": false,
   "decodeUrls": true,
   "extractArticleText": false
 }

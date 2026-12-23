@@ -220,6 +220,12 @@
       "maximum": 100,
       "prefill": 20
     },
+    "matchTitle": {
+      "title": "Only headlines that contain the search words",
+      "type": "boolean",
+      "description": "Google News also returns articles that mention your search words only in the body text, so some headlines can look unrelated. Turn this on to keep an article only when every search word (or quoted phrase) is in its headline or publisher name. Off by default, because it also removes relevant articles whose headline uses another word or another script (for example a Hindi headline for an English search word). Applies to search terms, not to topics or RSS URLs.",
+      "default": false
+    },
     "decodeUrls": {
       "title": "Get the real publisher link",
       "type": "boolean",
